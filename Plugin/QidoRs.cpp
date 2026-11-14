@@ -301,7 +301,48 @@ namespace
       for (Filters::const_iterator it = filters_.begin(); 
            it != filters_.end(); ++it)
       {
-        result["Query"][it->first.Format()] = it->second;
+        std::string constraint = it->second;
+
+        if (fuzzy_ &&
+            it->first == Orthanc::DICOM_TAG_PATIENT_NAME)
+        {
+          // DICOM PS3.18 6.7.1.1.3: fuzzy matching on Person Name is a
+          // case-insensitive partial match. Orthanc core performs DICOM
+          // matching, so express each alternative as "*value*" and force
+          // the query to be case-insensitive. A multi-value constraint
+          // "A\B" (alternatives separated by backslashes) must be
+          // wrapped per-alternative, else "*A\B*" would be split by
+          // the core into the suffix match "*A" and the prefix "B*".
+          std::vector<std::string> values;
+          Orthanc::Toolbox::TokenizeString(values, constraint, '\\');
+          if (values.empty())
+          {
+            values.push_back("");
+          }
+          std::string wrapped;
+          for (size_t i = 0; i < values.size(); i++)
+          {
+            std::string value = values[i];
+            if (value.empty() ||
+                value[0] != '*')
+            {
+              value = '*' + value;
+            }
+            if (value[value.size() - 1] != '*')
+            {
+              value += '*';
+            }
+            if (i != 0)
+            {
+              wrapped += '\\';
+            }
+            wrapped += value;
+          }
+          constraint = wrapped;
+          result["CaseSensitive"] = false;
+        }
+
+        result["Query"][it->first.Format()] = constraint;
       }
 
       std::set<Orthanc::DicomTag> requestedTags;

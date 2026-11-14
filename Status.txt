@@ -141,7 +141,7 @@ Not supported
 Ignored
 -------
 
-* Flag "fuzzymatching"
+* Flag "fuzzymatching" (except for PatientName queries)
 * Header "Cache-control"
 
 
