@@ -303,42 +303,33 @@ namespace
       {
         std::string constraint = it->second;
 
-        if (fuzzy_ &&
-            it->first == Orthanc::DICOM_TAG_PATIENT_NAME)
+        if (fuzzy_ && it->first == Orthanc::DICOM_TAG_PATIENT_NAME)
         {
           // DICOM PS3.18 6.7.1.1.3: fuzzy matching on Person Name is a
           // case-insensitive partial match. Orthanc core performs DICOM
           // matching, so express each alternative as "*value*" and force
           // the query to be case-insensitive. A multi-value constraint
-          // "A\B" (alternatives separated by backslashes) must be
+          // "A\B" (alternatives separated by backslashes) should be
           // wrapped per-alternative, else "*A\B*" would be split by
           // the core into the suffix match "*A" and the prefix "B*".
-          std::vector<std::string> values;
-          Orthanc::Toolbox::TokenizeString(values, constraint, '\\');
-          if (values.empty())
+          // However, as of Orthanc 1.13.1, Orthanc does not support it and returns no results;
+          // neither in PG nor in SQLite so we forbid it from here.
+          if (constraint.find('\\') != std::string::npos)
           {
-            values.push_back("");
+            throw Orthanc::OrthancException(
+              Orthanc::ErrorCode_BadRequest,
+              "Orthanc is currently not able to perform a wildcard search on multiple values");
           }
-          std::string wrapped;
-          for (size_t i = 0; i < values.size(); i++)
+
+          if (constraint.empty())
           {
-            std::string value = values[i];
-            if (value.empty() ||
-                value[0] != '*')
-            {
-              value = '*' + value;
-            }
-            if (value[value.size() - 1] != '*')
-            {
-              value += '*';
-            }
-            if (i != 0)
-            {
-              wrapped += '\\';
-            }
-            wrapped += value;
+            constraint = "*";
           }
-          constraint = wrapped;
+          else
+          {
+            constraint = std::string("*") + constraint + "*";
+            boost::replace_all(constraint, "**", "*");  // remove double "**"" in case the constraint already started or ended with a '*'
+          }
           result["CaseSensitive"] = false;
         }
 
